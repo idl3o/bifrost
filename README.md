@@ -1,6 +1,12 @@
+<p align="center">
+  <img src="banner.svg" alt="Bifröst over the Aegean — an animated banner: an aurora over the Aegean, a Norse longship, a Doric temple, ravens and a meander-ringed moon" width="100%">
+</p>
+
 # Bifröst over the Aegean
 
 *An ambient animation where the Norse North meets the Greek Peloponnese.*
+
+> The banner above is a self-animating SVG (CSS + SMIL, no JavaScript). For the full interactive canvas version, see the **[live site](https://idl3o.github.io/bifrost/)**.
 
 A self-contained HTML canvas piece — one file, no dependencies, no build step. Open `index.html` in any browser, or view it live via GitHub Pages.
 
