@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Bifrost over the Aegean - an animated canvas fusing Norse and Peloponnesian motifs." />
+<meta property="og:title" content="Bifrost over the Aegean" />
+<meta property="og:description" content="An ambient animation where the Norse North meets the Greek Peloponnese." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%A6%3C/text%3E%3C/svg%3E" />
+<title>Bifröst over the Aegean</title>
+<style>
+  :root {
+    --ink: #070b1c;
+    --gold: #d9b04a;
+    --marble: #efe9d8;
+    --muted: #8b93b0;
+    --serif: "Optima", "Palatino Linotype", "Palatino", "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", "Consolas", "Roboto Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #0e1633 0%, #070b1c 55%, #04060f 100%);
+    color: var(--marble);
+    font-family: var(--serif);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.9rem, 2.4vw, 1.6rem);
+    padding: clamp(1rem, 3vw, 2.5rem);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header { text-align: center; }
+  header .kicker {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 0.55rem;
+    padding-left: 0.42em;
+  }
+  header h1 {
+    margin: 0;
+    font-weight: 500;
+    font-size: clamp(1.5rem, 4.4vw, 2.6rem);
+    letter-spacing: 0.02em;
+    color: var(--marble);
+    text-wrap: balance;
+  }
+  header .runes {
+    margin-top: 0.5rem;
+    font-size: clamp(0.8rem, 2vw, 1rem);
+    letter-spacing: 0.55em;
+    color: var(--muted);
+    padding-left: 0.55em;
+  }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 1120px;
+    aspect-ratio: 16 / 10;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(217, 176, 74, 0.22),
+      0 30px 80px -30px rgba(0, 0, 0, 0.85),
+      inset 0 0 120px rgba(0, 0, 0, 0.55);
+  }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  footer {
+    text-align: center;
+    max-width: 60ch;
+    color: var(--muted);
+    font-size: clamp(0.82rem, 1.8vw, 0.98rem);
+    line-height: 1.6;
+  }
+  footer em { color: var(--marble); font-style: italic; }
+
+  .credit {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #5a6386;
+    margin-top: 0.2rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* animation is frozen in JS; nothing else needed */
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="kicker">Bifröst · Αἰγαῖον</p>
+  <h1>Bifröst over the Aegean</h1>
+  <p class="runes">ᚱ&nbsp;ᛅ&nbsp;ᚼ&nbsp;ᚾ&nbsp;ᛁ &nbsp;·&nbsp; Θ&nbsp;Α&nbsp;Λ&nbsp;Α&nbsp;Σ&nbsp;Σ&nbsp;Α</p>
+</header>
+
+<div class="stage">
+  <canvas id="scene" aria-label="Animated scene: an aurora over the Aegean sea, with a Norse longship, a Greek temple, a meander-ringed moon and circling ravens."></canvas>
+</div>
+
+<footer>
+  Where the northern lights break over the <em>wine-dark sea</em> — a Norse longship
+  runs the near shore while a Doric temple keeps the far headland, bound by a border of
+  Greek key and Norse cord.
+  <div class="credit">canvas · self-contained · runs anywhere</div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    var r = canvas.getBoundingClientRect();
+    W = Math.max(2, r.width); H = Math.max(2, r.height);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  // ---- palette ----
+  var GOLD = "#d9b04a", GOLD_DIM = "rgba(217,176,74,0.55)";
+  var AUR = [
+    { col: "63,224,176", y: 0.16, amp: 0.05, freq: 1.6, sp: 0.06, th: 0.22 }, // teal-green
+    { col: "43,191,154", y: 0.24, amp: 0.07, freq: 1.1, sp: -0.045, th: 0.30 }, // sea green
+    { col: "125,108,255", y: 0.13, amp: 0.045, freq: 2.1, sp: 0.08, th: 0.16 }, // violet
+    { col: "42,127,184", y: 0.30, amp: 0.06, freq: 1.35, sp: 0.03, th: 0.20 }  // aegean blue
+  ];
+
+  // ---- stars (normalized, generated once) ----
+  var stars = [];
+  (function () {
+    var seed = 1337;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    for (var i = 0; i < 150; i++) {
+      stars.push({ nx: rnd(), ny: rnd() * 0.62, r: 0.35 + rnd() * 1.4, ph: rnd() * 6.28, tw: 0.5 + rnd() * 2 });
+    }
+  })();
+
+  // ---- helpers ----
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // Greek-key band along a horizontal line: row of squared-spiral hooks between two rules
+  function greekKey(x0, x1, y, g, flip) {
+    ctx.save();
+    ctx.strokeStyle = GOLD_DIM;
+    ctx.lineWidth = Math.max(1, g * 0.32);
+    ctx.lineJoin = "miter";
+    ctx.lineCap = "butt";
+    var band = 3 * g, unit = 3.8 * g;
+    // top & bottom rules
+    ctx.beginPath();
+    ctx.moveTo(x0, y - band); ctx.lineTo(x1, y - band);
+    ctx.moveTo(x0, y);        ctx.lineTo(x1, y);
+    ctx.stroke();
+    var up = flip ? -1 : 1;
+    for (var x = x0 + g * 0.4; x + 3 * g < x1; x += unit) {
+      var base = flip ? (y - band) : y;
+      var d = up; // direction into band
+      ctx.beginPath();
+      ctx.moveTo(x, base);
+      ctx.lineTo(x, base + d * 3 * g);
+      ctx.lineTo(x + 3 * g, base + d * 3 * g);
+      ctx.lineTo(x + 3 * g, base + d * 0.9 * g);
+      ctx.lineTo(x + 1.2 * g, base + d * 0.9 * g);
+      ctx.lineTo(x + 1.2 * g, base + d * 1.9 * g);
+      ctx.lineTo(x + 2.1 * g, base + d * 1.9 * g);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Norse twisted cord along a vertical edge
+  function norseCord(x, y0, y1, amp, t) {
+    ctx.save();
+    ctx.lineWidth = Math.max(1.1, amp * 0.34);
+    ctx.lineCap = "round";
+    var steps = Math.max(24, Math.floor((y1 - y0) / 6));
+    for (var s = 0; s < 2; s++) {
+      ctx.strokeStyle = s === 0 ? GOLD_DIM : "rgba(217,176,74,0.28)";
+      ctx.beginPath();
+      for (var i = 0; i <= steps; i++) {
+        var yy = lerp(y0, y1, i / steps);
+        var ph = (yy * 0.05) + t * 0.0 + s * Math.PI;
+        var xx = x + Math.sin(ph) * amp;
+        if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFrame(t) {
+    var pad = Math.max(14, Math.min(W, H) * 0.035);
+    var g = Math.max(3.2, Math.min(W, H) * 0.011);
+    // horizontal Greek key top/bottom
+    greekKey(pad, W - pad, pad + 3 * g, g, false);
+    greekKey(pad, W - pad, H - pad, g, true);
+    // vertical Norse cords left/right
+    var amp = g * 1.1;
+    norseCord(pad - amp * 0.2, pad + 3.6 * g, H - pad - 3.6 * g, amp, t);
+    norseCord(W - pad + amp * 0.2, pad + 3.6 * g, H - pad - 3.6 * g, amp, t);
+    // corner roundels
+    var cs = g * 1.7;
+    [[pad, pad], [W - pad, pad], [pad, H - pad], [W - pad, H - pad]].forEach(function (c) {
+      ctx.save();
+      ctx.strokeStyle = GOLD;
+      ctx.fillStyle = "rgba(217,176,74,0.10)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(c[0], c[1], cs, 0, 6.2832); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(c[0], c[1], cs * 0.45, 0, 6.2832); ctx.stroke();
+      ctx.restore();
+    });
+    return pad;
+  }
+
+  function drawSky(pad, horizon) {
+    var grd = ctx.createLinearGradient(0, pad, 0, horizon);
+    grd.addColorStop(0, "#0a1030");
+    grd.addColorStop(0.55, "#0b1436");
+    grd.addColorStop(1, "#132147");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, horizon);
+  }
+
+  function drawStars(t, pad, horizon) {
+    ctx.save();
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var x = lerp(pad, W - pad, s.nx);
+      var y = lerp(pad, horizon - 8, s.ny);
+      var a = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = i % 9 === 0 ? "#cfe3ff" : "#eef4ff";
+      ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawAurora(t, pad, horizon) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    var x0 = pad, x1 = W - pad, top = pad + 6, span = horizon - top;
+    for (var k = 0; k < AUR.length; k++) {
+      var a = AUR[k];
+      var cy = top + span * a.y;
+      var amp = span * a.amp;
+      var thick = span * a.th;
+      ctx.beginPath();
+      var N = 60, i, x, ph;
+      for (i = 0; i <= N; i++) {
+        x = lerp(x0, x1, i / N);
+        ph = (x / (x1 - x0)) * a.freq * 6.2832 + t * a.sp * 6.2832;
+        ctx.lineTo(x, cy + Math.sin(ph) * amp + Math.sin(ph * 0.5 + t * 0.1) * amp * 0.4);
+      }
+      for (i = N; i >= 0; i--) {
+        x = lerp(x0, x1, i / N);
+        ph = (x / (x1 - x0)) * a.freq * 6.2832 + t * a.sp * 6.2832;
+        ctx.lineTo(x, cy + Math.sin(ph) * amp + Math.sin(ph * 0.5 + t * 0.1) * amp * 0.4 + thick);
+      }
+      ctx.closePath();
+      var pulse = 0.5 + 0.5 * Math.sin(t * 0.35 + k);
+      var g2 = ctx.createLinearGradient(0, cy - amp, 0, cy + thick);
+      g2.addColorStop(0, "rgba(" + a.col + ",0)");
+      g2.addColorStop(0.35, "rgba(" + a.col + "," + (0.10 + 0.06 * pulse).toFixed(3) + ")");
+      g2.addColorStop(1, "rgba(" + a.col + ",0)");
+      ctx.fillStyle = g2;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMoon(t, pad, horizon) {
+    var cx = lerp(pad, W - pad, 0.5), cy = lerp(pad, horizon, 0.30);
+    var R = Math.min(W, H) * 0.062;
+    // halo
+    var halo = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 4);
+    halo.addColorStop(0, "rgba(230,236,255,0.20)");
+    halo.addColorStop(1, "rgba(230,236,255,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 4, 0, 6.2832); ctx.fill();
+    // disc
+    var disc = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.2, cx, cy, R);
+    disc.addColorStop(0, "#fbf6e9");
+    disc.addColorStop(1, "#cfd6ea");
+    ctx.fillStyle = disc;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+    // faint craters
+    ctx.fillStyle = "rgba(150,160,190,0.22)";
+    [[0.3, -0.2, 0.16], [-0.25, 0.28, 0.12], [0.12, 0.34, 0.09]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(cx + c[0] * R, cy + c[1] * R, c[2] * R, 0, 6.2832); ctx.fill();
+    });
+    // rotating meander ring of ticks (Greek fusion)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * 0.06);
+    ctx.strokeStyle = GOLD_DIM;
+    ctx.lineWidth = 1.1;
+    var rr = R * 1.5, n = 32;
+    for (var i = 0; i < n; i++) {
+      var ang = (i / n) * 6.2832;
+      var len = (i % 4 === 0) ? R * 0.22 : R * 0.11;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+      ctx.lineTo(Math.cos(ang) * (rr + len), Math.sin(ang) * (rr + len));
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, 6.2832); ctx.stroke();
+    ctx.restore();
+    return { cx: cx, cy: cy, R: R };
+  }
+
+  function drawSea(t, pad, horizon, moon) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, horizon, W - 2 * pad, H - horizon - pad);
+    ctx.clip();
+    var grd = ctx.createLinearGradient(0, horizon, 0, H);
+    grd.addColorStop(0, "#0c2036");
+    grd.addColorStop(0.5, "#081627");
+    grd.addColorStop(1, "#050d18");
+    ctx.fillStyle = grd;
+    ctx.fillRect(pad, horizon, W - 2 * pad, H - horizon);
+
+    // moon glint column
+    var gg = ctx.createLinearGradient(0, horizon, 0, H);
+    gg.addColorStop(0, "rgba(230,236,255,0.28)");
+    gg.addColorStop(1, "rgba(230,236,255,0)");
+    ctx.fillStyle = gg;
+    var gw = moon.R * 0.9;
+    for (var y = horizon; y < H; y += 3) {
+      var f = (y - horizon) / (H - horizon);
+      var wob = Math.sin(y * 0.25 + t * 2) * (2 + f * 10);
+      ctx.globalAlpha = (1 - f) * 0.5;
+      ctx.fillRect(moon.cx - gw * (0.5 + f) + wob, y, gw * (1 + 2 * f), 1.5);
+    }
+    ctx.globalAlpha = 1;
+
+    // shimmer lines
+    ctx.strokeStyle = "rgba(120,170,210,0.10)";
+    ctx.lineWidth = 1;
+    for (var i = 0; i < 22; i++) {
+      var yy = horizon + (H - horizon) * (i / 22) + 4;
+      var off = Math.sin(t * 1.2 + i) * 8;
+      ctx.beginPath();
+      ctx.moveTo(pad, yy);
+      for (var x = pad; x <= W - pad; x += 22) {
+        ctx.lineTo(x, yy + Math.sin(x * 0.03 + t + i) * (1.4 + i * 0.15) + off * 0.1);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Norse longship (left), silhouette in gold on dark
+  function drawLongship(t, pad, horizon) {
+    var cx = lerp(pad, W - pad, 0.26);
+    var bob = Math.sin(t * 0.7) * (H * 0.006);
+    var cy = horizon + H * 0.035 + bob;
+    var L = Math.min(W, H) * 0.19, hHull = L * 0.16;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.sin(t * 0.7) * 0.018);
+    ctx.fillStyle = "#0b1220";
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = Math.max(1.2, L * 0.012);
+
+    // hull (crescent)
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.5, 0);
+    ctx.quadraticCurveTo(-L * 0.5, hHull, -L * 0.34, hHull);
+    ctx.lineTo(L * 0.34, hHull);
+    ctx.quadraticCurveTo(L * 0.5, hHull, L * 0.5, 0);
+    ctx.quadraticCurveTo(0, hHull * 0.55, -L * 0.5, 0);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // stern & dragon prow spirals
+    function spiral(sx, dir) {
+      ctx.save();
+      ctx.translate(sx, 0);
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = Math.max(1.2, L * 0.013);
+      ctx.beginPath();
+      var a0 = dir > 0 ? -0.4 : Math.PI + 0.4;
+      for (var a = 0; a < 4.5; a += 0.2) {
+        var rr = L * 0.02 + a * L * 0.018;
+        var ang = a0 + dir * a;
+        var px = Math.cos(ang) * rr, py = -L * 0.16 - Math.sin(ang) * rr;
+        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      // neck
+      ctx.beginPath();
+      ctx.moveTo(dir * L * 0.5, 0);
+      ctx.quadraticCurveTo(dir * L * 0.56, -L * 0.12, dir * L * 0.5, -L * 0.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+    spiral(L * 0.5, 1);
+    spiral(-L * 0.5, -1);
+
+    // shields
+    var cols = ["#b8433a", "#2a6da8", "#d9b04a", "#cfd6ea"];
+    for (var i = 0; i < 7; i++) {
+      var sx = lerp(-L * 0.3, L * 0.3, i / 6);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(sx, hHull * 0.42, L * 0.032, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(217,176,74,0.7)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(sx, hHull * 0.42, L * 0.032, 0, 6.2832); ctx.stroke();
+    }
+
+    // mast + sail (billowing)
+    var mastX = 0, mastTop = -L * 0.44;
+    ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(1.2, L * 0.014);
+    ctx.beginPath(); ctx.moveTo(mastX, 0); ctx.lineTo(mastX, mastTop); ctx.stroke();
+    var sw = L * 0.34, sh = L * 0.30, sy = mastTop + L * 0.03;
+    var bil = Math.sin(t * 1.1) * L * 0.02;
+    ctx.beginPath();
+    ctx.moveTo(mastX - sw, sy);
+    ctx.quadraticCurveTo(mastX + bil, sy + sh * 0.5, mastX - sw, sy + sh);
+    ctx.lineTo(mastX + sw, sy + sh);
+    ctx.quadraticCurveTo(mastX + sw + bil, sy + sh * 0.5, mastX + sw, sy);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(184,67,58,0.85)";
+    ctx.fill();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 1.4; ctx.stroke();
+    // sail stripes
+    ctx.strokeStyle = "rgba(217,176,74,0.5)"; ctx.lineWidth = 1;
+    for (var j = 1; j < 4; j++) {
+      var yy2 = sy + (sh * j / 4);
+      ctx.beginPath(); ctx.moveTo(mastX - sw, yy2); ctx.lineTo(mastX + sw, yy2); ctx.stroke();
+    }
+    // rune on sail (Tiwaz-like arrow ᛏ)
+    ctx.strokeStyle = "#efe9d8"; ctx.lineWidth = Math.max(1.4, L * 0.016);
+    ctx.beginPath();
+    ctx.moveTo(mastX, sy + sh * 0.28); ctx.lineTo(mastX, sy + sh * 0.78);
+    ctx.moveTo(mastX - sw * 0.28, sy + sh * 0.42); ctx.lineTo(mastX, sy + sh * 0.24);
+    ctx.lineTo(mastX + sw * 0.28, sy + sh * 0.42);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Greek temple on a headland (right)
+  function drawTemple(t, pad, horizon) {
+    var cx = lerp(pad, W - pad, 0.79);
+    var baseY = horizon + H * 0.006;
+    var Twd = Math.min(W, H) * 0.2, Tht = Twd * 0.62;
+    ctx.save();
+
+    // headland
+    ctx.fillStyle = "#0a1522";
+    ctx.beginPath();
+    ctx.moveTo(cx - Twd * 0.95, horizon + H * 0.06);
+    ctx.quadraticCurveTo(cx - Twd * 0.5, baseY - Tht * 0.02, cx, baseY);
+    ctx.quadraticCurveTo(cx + Twd * 0.6, baseY - Tht * 0.02, cx + Twd * 0.95, horizon + H * 0.07);
+    ctx.lineTo(cx + Twd, horizon + H * 0.06);
+    ctx.lineTo(cx - Twd, horizon + H * 0.06);
+    ctx.closePath(); ctx.fill();
+
+    var col = "#111c2b", edge = GOLD;
+    ctx.translate(cx, baseY);
+    var w = Twd, colTop = -Tht * 0.78, steps = Tht * 0.06;
+    // stylobate steps
+    ctx.fillStyle = col; ctx.strokeStyle = edge; ctx.lineWidth = 1.2;
+    for (var s = 0; s < 3; s++) {
+      var inset = s * w * 0.03;
+      ctx.beginPath();
+      ctx.rect(-w * 0.5 + inset, -steps * (s + 1), w - inset * 2, steps);
+      ctx.fill(); ctx.stroke();
+    }
+    // columns (Doric)
+    var nCol = 6, colW = w * 0.06, spanC = w * 0.74;
+    for (var i = 0; i < nCol; i++) {
+      var xx = -spanC * 0.5 + (spanC * i / (nCol - 1));
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.rect(xx - colW * 0.5, colTop, colW, -steps * 0 + (0 - colTop) - steps * 0.9);
+      // draw from colTop up? columns sit between capital and stylobate
+      ctx.closePath();
+    }
+    // redo columns cleanly: shafts from (colTop) down to top of steps
+    var shaftTop = colTop, shaftBot = -steps * 0.9;
+    for (var i2 = 0; i2 < nCol; i2++) {
+      var cxx = -spanC * 0.5 + (spanC * i2 / (nCol - 1));
+      ctx.fillStyle = col; ctx.strokeStyle = edge; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(cxx - colW * 0.5, shaftTop, colW, shaftBot - shaftTop);
+      ctx.fill(); ctx.stroke();
+      // fluting
+      ctx.strokeStyle = "rgba(217,176,74,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(cxx, shaftTop + 2); ctx.lineTo(cxx, shaftBot - 2);
+      ctx.stroke();
+    }
+    // architrave
+    ctx.fillStyle = col; ctx.strokeStyle = edge; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.rect(-w * 0.46, colTop - steps * 1.1, w * 0.92, steps * 1.1); ctx.fill(); ctx.stroke();
+    // pediment
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, colTop - steps * 1.1);
+    ctx.lineTo(0, colTop - steps * 1.1 - Tht * 0.2);
+    ctx.lineTo(w * 0.5, colTop - steps * 1.1);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Ravens (Huginn & Muninn)
+  function raven(x, y, sc, flap) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.fillStyle = "#05070f";
+    ctx.strokeStyle = "rgba(217,176,74,0.35)";
+    ctx.lineWidth = 0.8;
+    var wing = Math.sin(flap) * 9;
+    ctx.beginPath();
+    ctx.moveTo(-16, wing);
+    ctx.quadraticCurveTo(-6, wing - 5, 0, 2);           // left wing to body
+    ctx.quadraticCurveTo(6, wing - 5, 16, wing);        // right wing
+    ctx.quadraticCurveTo(6, 3 - wing * 0.3, 0, 4);      // right underwing
+    ctx.quadraticCurveTo(-6, 3 - wing * 0.3, -16, wing);// left underwing
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // body + head
+    ctx.beginPath(); ctx.ellipse(0, 3, 2.6, 4.2, 0, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -1.5, 1.8, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawRavens(t, pad, horizon) {
+    var span = W - 2 * pad;
+    // raven 1
+    var p1 = ((t * 0.045) % 1);
+    var x1 = pad + span * p1;
+    var y1 = pad + H * 0.12 + Math.sin(t * 0.6) * H * 0.03;
+    raven(x1, y1, Math.min(W, H) / 620 * 1.1, t * 8);
+    // raven 2 (opposite direction, higher)
+    var p2 = 1 - ((t * 0.035 + 0.4) % 1);
+    var x2 = pad + span * p2;
+    var y2 = pad + H * 0.20 + Math.sin(t * 0.5 + 2) * H * 0.025;
+    raven(x2, y2, Math.min(W, H) / 620 * 0.85, t * 7 + 1.5);
+  }
+
+  function vignette() {
+    var g = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function render(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#060a18";
+    ctx.fillRect(0, 0, W, H);
+    var pad = Math.max(14, Math.min(W, H) * 0.035);
+    var horizon = pad + (H - 2 * pad) * 0.62;
+
+    drawSky(pad, horizon);
+    drawStars(t, pad, horizon);
+    drawAurora(t, pad, horizon);
+    var moon = drawMoon(t, pad, horizon);
+    drawTemple(t, pad, horizon);
+    drawSea(t, pad, horizon, moon);
+    drawLongship(t, pad, horizon);
+    drawRavens(t, pad, horizon);
+    vignette();
+    drawFrame(t);
+  }
+
+  var start = null;
+  function loop(ts) {
+    if (start === null) start = ts;
+    var t = (ts - start) / 1000;
+    render(t);
+    if (!reduce) requestAnimationFrame(loop);
+  }
+
+  function boot() {
+    resize();
+    if (reduce) { render(7.5); }
+    else { start = null; requestAnimationFrame(loop); }
+  }
+  window.addEventListener("resize", function () { resize(); if (reduce) render(7.5); });
+  boot();
+})();
+</script>
+</body>
+</html>
